@@ -1,0 +1,35 @@
+# Local environment files and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*service-account*.json
+*service_account*.json
+*firebase-adminsdk*.json
+*.p12
+*.pfx
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+ENV/
+env/
+
+# JavaScript
+node_modules/
+
+# Build and generated output
+dist/
+build/
+coverage/
+htmlcov/
+.coverage
+.vite/
+*.egg-info/
+*.log

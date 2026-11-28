@@ -1,0 +1,2 @@
+"""FastMCP transport adapter."""
+

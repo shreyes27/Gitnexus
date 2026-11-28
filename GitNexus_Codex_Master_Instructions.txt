@@ -1,0 +1,489 @@
+GITNEXUS — MASTER DEVELOPMENT INSTRUCTIONS FOR CODEX
+
+Project name: GitNexus Tagline: Connect. Analyze. Understand. Product:
+GitHub Repository Intelligence Platform Project path: E:
+
+PURPOSE
+
+Build GitNexus as a practical GitHub repository intelligence product
+with: 1. A shared Python analysis engine. 2. A FastAPI backend and React
+web dashboard. 3. A FastMCP server exposing the same analysis services
+to MCP-compatible AI clients. 4. Firebase Firestore for application data
+and Firebase Authentication for user identity. 5. GitHub API integration
+for repository data.
+
+The project must be developed in strictly separated, sequential layers.
+Do not implement the whole product at once. Do not skip ahead. Do not
+mix responsibilities between layers.
+
+==================================================== 1. NON-NEGOTIABLE
+WORKING RULES ====================================================
+
+1.  Work on ONLY the currently authorized layer.
+2.  Before changing files, inspect the existing project structure and
+    relevant files.
+3.  Do not assume files, dependencies, credentials, endpoints, or
+    features exist. Verify them.
+4.  Do not modify completed layers unless the current task explicitly
+    requires it or a verified integration defect requires a minimal fix.
+5.  Keep changes small, scoped, and reviewable. Avoid unrelated
+    refactoring.
+6.  Never fabricate test results, metrics, coverage, performance,
+    accuracy, or completion claims.
+7.  Run relevant tests and checks. Report the exact commands and actual
+    outcomes.
+8.  If a test cannot be run, say why. Never claim it passed.
+9.  Do not place secrets, API keys, tokens, service-account JSON, or
+    private credentials in source code, prompts, logs, Git history, or
+    committed files.
+10. Use environment variables for secrets. Keep .env out of Git and
+    provide a safe .env.example containing variable names only.
+11. Never ask the user to paste secret values into Codex chat. Ask the
+    user to enter secrets locally in the appropriate
+    environment/configuration file or secret manager.
+12. Do not silently substitute one provider, database, authentication
+    method, or integration for another.
+13. Do not add paid AI dependencies unless the user explicitly approves
+    them.
+14. Prefer deterministic, explainable analysis over AI when practical.
+15. Do not claim a feature is implemented until it is implemented and
+    verified.
+16. Do not start the next layer until the current layer has passed its
+    acceptance criteria and the user explicitly authorizes continuation.
+17. When blocked by manual setup, stop at that checkpoint. Explain the
+    exact steps the user must perform, then wait.
+18. Do not generate or change deployment resources before the deployment
+    layer.
+19. Do not add destructive GitHub actions, repository write permissions,
+    issue creation, PR creation, or code modification features to the
+    MVP unless separately approved.
+20. Keep GitNexus fully separate from the user’s other projects,
+    including Orbit and AI Codebase Onboarder.
+
+==================================================== 2. PRODUCT
+ARCHITECTURE ====================================================
+
+GitHub REST API | v GitNexus Core Engine (shared Python services) |
++————————–+ | | v v FastAPI Backend FastMCP Server | | v v React Web
+Dashboard Codex / Claude / other compatible MCP clients
+
+Firebase services support the application: - Firebase Authentication:
+user identity and sign-in. - Cloud Firestore: user profiles, repository
+connection metadata, analysis history, reports, and preferences. -
+FastAPI verifies Firebase ID tokens before serving protected application
+endpoints. - Firebase Admin SDK is used server-side for trusted Firebase
+access.
+
+IMPORTANT ARCHITECTURE RULE: The analysis logic must live in reusable
+core services. FastAPI route handlers and MCP tool handlers are thin
+adapters. Both interfaces call the same core services. Never implement a
+second copy of an analysis algorithm inside the web or MCP layer.
+
+Initial MVP should use read-only GitHub access wherever possible. Use
+least-privilege permissions. Private repository access must be
+explicitly authorized by the user.
+
+==================================================== 3. FINAL TECHNOLOGY
+CHOICES ====================================================
+
+Backend language: Python Web backend: FastAPI MCP framework: FastMCP
+Frontend: React + Vite Styling: Tailwind CSS Database: Firebase Cloud
+Firestore Authentication: Firebase Authentication, with GitHub sign-in /
+authorization integration as designed and verified GitHub integration:
+GitHub REST API Testing: Pytest for Python; appropriate frontend tests
+AI: Optional Groq integration only for approved explanation tasks
+Deployment target: Vercel (frontend) + Render (backend/MCP), subject to
+deployment compatibility checks
+
+Do not introduce PostgreSQL, a second database, or another frontend
+framework without explicit user approval.
+
+==================================================== 4. SIX MVP ANALYSIS
+TOOLS ====================================================
+
+Implement these six tools as independent, reusable core services:
+
+1.  repo_health_check
+    -   Inspect repository metadata and available structure.
+    -   Report documentation and repository-maintenance indicators.
+    -   Summarize activity and visible repository health signals.
+    -   Explain the evidence behind every finding.
+    -   Do not invent a universal health score without a documented,
+        tested scoring methodology.
+2.  duplicate_issue_detector
+    -   Retrieve issues available through the authorized GitHub API.
+    -   Compare issue titles and descriptions using a documented
+        deterministic similarity approach initially.
+    -   Return candidate duplicates with similarity evidence.
+    -   Treat matches as candidates, not confirmed duplicates.
+    -   Test against a small, documented benchmark dataset.
+3.  commit_impact_analyzer
+    -   Retrieve commit metadata and changed-file information.
+    -   Group changed files by directory/module where possible.
+    -   Identify potentially affected areas based on available evidence.
+    -   Do not claim runtime dependency impact unless it is actually
+        analyzed and supported by evidence.
+4.  ci_failure_diagnoser
+    -   Retrieve GitHub Actions workflow/run/job information available
+        to the authorized user.
+    -   Retrieve logs only where the API and permissions allow it.
+    -   Extract relevant errors and failure context.
+    -   Initially provide evidence-based deterministic diagnosis.
+    -   Optional AI may explain extracted evidence after explicit
+        approval; AI output must be labeled as an interpretation.
+5.  pr_review_analyzer
+    -   Retrieve PR metadata and diffs available through the API.
+    -   Inspect changed code for defined risk patterns and likely
+        issues.
+    -   Report file/line evidence when available.
+    -   Clearly distinguish confirmed findings from suggestions.
+    -   Do not claim a complete security audit or replacement for a
+        human code review.
+6.  contribution_analyzer
+    -   Analyze available contributor, commit, and activity data.
+    -   Report transparent counts and trends.
+    -   Respect API pagination and rate limits.
+    -   Do not infer personal characteristics or rank contributors using
+        unsupported assumptions.
+
+Every tool must have: - A clearly defined input schema. - A clearly
+defined output schema. - Validation and predictable error handling. -
+Unit tests and relevant integration tests. - Evidence/source references
+for important findings where practical. - Documented API calls and
+permission requirements. - No hidden writes or destructive side effects.
+
+==================================================== 5. LAYER-BY-LAYER
+DEVELOPMENT PLAN ====================================================
+
+Follow these layers in order. Do not combine layers for convenience.
+
+LAYER 0 — ARCHITECTURE, CONTRACTS, AND PROJECT RULES
+
+Goal: Establish the project boundaries and development rules before
+building features.
+
+Deliverables: - Final folder/module architecture. - Root AGENTS.md with
+permanent Codex rules. - README.md with project purpose, architecture,
+scope, and measurement-integrity policy. - PROJECT_STATUS.md to track
+current layer, completed work, pending work, manual setup, tests, and
+next authorized action. - Initial API/interface contract notes. - Data
+ownership and security boundary notes. - .gitignore and .env.example
+conventions.
+
+Do not implement application features in this layer. Do not request API
+keys in this layer.
+
+Acceptance: - Architecture is internally consistent. - Boundaries
+between core, API, MCP, frontend, and Firebase are clear. - No secrets
+are present. - User reviews and approves the structure.
+
+LAYER 1 — PROJECT SKELETON
+
+Goal: Create the smallest runnable skeleton for each application
+component.
+
+Deliverables: - Python backend package and dependency configuration. -
+FastAPI app with a basic health endpoint. - FastMCP app/server entry
+point with no real analysis tools yet. - React + Vite + Tailwind
+frontend shell. - Shared configuration and environment loading
+conventions. - Basic smoke tests and setup instructions. - Root scripts
+or documented commands to run components separately.
+
+Do not implement GitHub integration, OAuth, Firestore features, analysis
+algorithms, or deployment.
+
+Acceptance: - Backend starts locally and health endpoint responds. -
+Frontend starts locally. - MCP server starts locally and can be
+inspected with a local MCP test/client method. - Basic tests pass. - No
+credentials are required.
+
+LAYER 2 — GITHUB API CLIENT AND MANUAL TOKEN CHECKPOINT
+
+Goal: Build one reusable, tested GitHub API client.
+
+Before asking for a real token: - Implement the client interface and
+mocked-response tests. - Document the endpoints required by the six
+tools. - Document minimum permissions and why each permission is
+needed. - Implement pagination, timeouts, rate-limit handling, and safe
+errors.
+
+MANUAL CHECKPOINT — GITHUB PAT: Stop before real authenticated
+integration testing. Tell the user: - Which GitHub token type is
+recommended. - The official GitHub settings page to open. - The minimum
+required read permissions. - Which environment variable to set
+locally. - How to restart and verify the backend. Never ask the user to
+paste the token into chat. Never write a token into source code or
+.env.example.
+
+After the user confirms local setup: - Verify the token locally without
+printing it. - Test a safe read-only API request. - Confirm the returned
+account/repository access is expected. - Run tests and update
+PROJECT_STATUS.md. Do not proceed until verified and user-authorized.
+
+LAYER 3 — REPOSITORY HEALTH SERVICE
+
+Implement repo_health_check only. - Define service contract and output
+schema. - Implement evidence-backed health indicators. - Add unit tests
+and mocked GitHub integration tests. - Document limitations. - Verify
+output against a test repository/fixture.
+
+Do not begin other analysis tools in this layer.
+
+LAYER 4 — DUPLICATE ISSUE SERVICE
+
+Implement duplicate_issue_detector only. - Define normalization and
+similarity methodology. - Create a documented test dataset with known
+similar and dissimilar issue pairs. - Measure precision/recall only if
+the evaluation dataset and calculation are reproducible. - Return
+candidate matches with evidence and thresholds. - Do not claim benchmark
+performance before running the benchmark.
+
+LAYER 5 — COMMIT IMPACT SERVICE
+
+Implement commit_impact_analyzer only. - Fetch commit metadata and
+changed files. - Group files and identify affected areas using
+explainable rules. - Add tests for additions, deletions, renames, and
+large diffs. - Handle unavailable or truncated diff data explicitly.
+
+LAYER 6 — CI FAILURE SERVICE
+
+Implement ci_failure_diagnoser only. - Fetch workflow runs, jobs, and
+logs where permitted. - Extract failure evidence. - Add deterministic
+diagnosis rules and tests. - Handle missing logs, expired logs, and
+permission errors. - Do not add AI yet unless separately authorized.
+
+LAYER 7 — PR REVIEW SERVICE
+
+Implement pr_review_analyzer only. - Fetch PR metadata and diff. - Add a
+small set of explainable checks. - Return severity, evidence, and
+confidence/limitations where the methodology supports them. - Test
+valid, invalid, and edge-case diffs. - Clearly label heuristic findings.
+
+LAYER 8 — CONTRIBUTION SERVICE
+
+Implement contribution_analyzer only. - Fetch available contributor and
+commit activity data. - Respect pagination and API limits. - Define
+count/time-window semantics. - Test empty repositories, bots where
+identifiable from API data, pagination, and missing metadata. - Avoid
+unsupported conclusions about individual contributors.
+
+LAYER 9 — FIREBASE INTEGRATION AND MANUAL SETUP CHECKPOINT
+
+Goal: Add Firestore persistence and Firebase identity verification.
+
+Before manual setup: - Define Firestore collections/documents and
+ownership rules. - Define data schemas and access patterns. - Implement
+a Firebase adapter interface and mocked tests if practical. - Define
+server-side Firebase ID-token verification boundary. - Document local
+development configuration.
+
+MANUAL CHECKPOINT — FIREBASE: Stop and explain how the user must: -
+Create/select a Firebase project. - Register the required
+app/provider. - Enable Cloud Firestore. - Configure Firebase
+Authentication providers as required. - Create a service account or
+approved server credential method. - Store credentials securely in local
+environment/secret storage. - Configure Firestore security rules. Never
+ask the user to paste private service-account credentials or private
+keys into chat. Never commit service-account JSON. Do not store raw
+GitHub access tokens in Firestore as plaintext.
+
+After user confirmation: - Verify Firebase Admin initialization without
+exposing secrets. - Verify a controlled Firestore read/write using a
+test record. - Verify Firebase ID-token validation. - Clean up test data
+safely. - Run tests and update PROJECT_STATUS.md.
+
+LAYER 10 — MCP SERVER AND MANUAL CLIENT CONFIGURATION
+
+Goal: Expose all six existing shared core services through FastMCP.
+
+Requirements: - Each MCP tool maps to an existing core service. - No
+duplicated analysis logic in MCP handlers. - Validate inputs and return
+structured, useful outputs. - Handle errors without leaking secrets or
+stack traces. - Test all six tools locally. - Document tool names,
+inputs, outputs, and limitations.
+
+MANUAL CHECKPOINT — MCP CLIENT: Stop before modifying the user’s
+AI-client configuration. Provide exact Codex configuration instructions
+for connecting to the local GitNexus MCP server. If remote MCP
+deployment is not yet available, use local development transport
+appropriate for the chosen FastMCP version. Ask the user to configure
+and test the connection manually. Never claim Codex is connected until a
+real MCP tool call succeeds.
+
+After confirmation, verify at least one tool call, then verify all six
+tools and update status.
+
+LAYER 11 — WEB DASHBOARD AND AUTHENTICATION
+
+Goal: Build the user-facing web application on top of the completed
+FastAPI and shared engine contracts.
+
+Dashboard features: - Connect GitHub / sign in. - Select an authorized
+repository. - Trigger each of the six analyses. - Display loading,
+success, empty, and error states. - Display structured results and
+evidence. - Display analysis history and reports when persistence is
+available. - Keep UI accessible, responsive, and consistent. - Do not
+put GitHub tokens or Firebase Admin secrets in frontend code.
+
+MANUAL CHECKPOINT — OAUTH/AUTH: Before real OAuth integration: -
+Implement UI states and backend interfaces using mocks. - Document
+callback URLs, authorized domains, provider settings, required
+environment variable names, and security considerations. - Explain exact
+manual configuration steps to the user. - Stop and wait while the user
+configures GitHub OAuth and Firebase Authentication. - Never ask for
+secret values in chat.
+
+After confirmation: - Verify sign-in and callback flow. - Verify backend
+token validation. - Verify access isolation between users. - Verify that
+users cannot read another user’s private analysis data. - Run frontend
+and backend tests.
+
+LAYER 12 — END-TO-END TESTING, SECURITY, AND DEPLOYMENT
+
+Goal: Integrate, harden, document, and deploy the verified application.
+
+Requirements: - End-to-end tests for website-to-core-engine flow. -
+End-to-end tests for MCP-to-core-engine flow. - Verify both interfaces
+return consistent results for the same inputs where applicable. - Verify
+authentication and authorization boundaries. - Verify rate limits,
+pagination, timeouts, and error handling. - Check secret handling and
+repository ignore rules. - Add deployment configuration only after local
+tests pass. - Deploy frontend to Vercel and backend/MCP to a compatible
+host such as Render, after checking transport and hosting
+requirements. - Configure production environment variables manually. -
+Verify live health endpoints, OAuth callback, Firestore access, and
+remote MCP connection. - Document setup, limitations, architecture, and
+troubleshooting.
+
+Do not state deployment is complete until live checks succeed.
+
+==================================================== 6. MANUAL
+INTEGRATION GATE — REQUIRED BEHAVIOR
+====================================================
+
+Whenever a layer requires a user-created credential, dashboard setting,
+OAuth app, Firebase configuration, or AI provider key:
+
+A. Finish all work that can safely be done without the credential. B.
+Add mock-based tests where appropriate. C. Stop before attempting real
+authenticated integration. D. Print a section titled:
+
+MANUAL SETUP REQUIRED — [SERVICE NAME]
+
+E. Include: - Why this setup is needed. - Official
+settings/documentation URL. - Exact dashboard navigation steps. -
+Required permissions/scopes and the reason for each. - Exact environment
+variable NAMES (never secret values). - Exact local file/location where
+the user should configure them. - Safe verification command or
+procedure. - What success should look like. F. Explicitly tell the user
+not to paste secrets into chat. G. Wait for the user to confirm
+completion. H. After confirmation, verify the integration locally
+without printing secret values. I. If verification fails, diagnose only
+that integration checkpoint. J. Continue only after verification passes
+and the user authorizes the next layer.
+
+Never invent a credential, endpoint, OAuth callback, Firebase
+configuration, or permission scope. Check current official documentation
+when version-specific details matter.
+
+==================================================== 7. PROJECT TRACKING
+AND HANDOFF ====================================================
+
+Maintain PROJECT_STATUS.md throughout development.
+
+It must contain: - Current layer number and name. - Layer status: NOT
+STARTED / IN PROGRESS / BLOCKED / IMPLEMENTED / VERIFIED. - Completed
+deliverables. - Files created or modified. - Tests run with exact
+results. - Tests not run and why. - Manual integrations
+pending/completed. - Known limitations and unresolved issues. - Exact
+next authorized action.
+
+At the end of every layer: 1. Summarize what changed. 2. List files
+created/modified. 3. List commands executed. 4. Report actual test
+outcomes. 5. State remaining limitations. 6. Update PROJECT_STATUS.md.
+7. Stop and ask the user to review/approve the next layer.
+
+Do not start the next layer automatically.
+
+==================================================== 8. MEASUREMENT
+INTEGRITY — NO FABRICATED METRICS
+====================================================
+
+GitNexus follows a strict evidence-based reporting policy.
+
+-   Never fabricate performance, accuracy, coverage, benchmark numbers,
+    test counts, API counts, latency, or adoption figures.
+-   Every quantitative claim must come from actual execution, testing,
+    or reproducible benchmarks.
+-   Maintain benchmark datasets and test reports throughout development.
+-   Measure execution time, detection precision, API usage, and test
+    coverage wherever applicable.
+-   Document testing environments and methodologies.
+-   Never publish a target value as an achieved result.
+-   Clearly distinguish estimates, goals, heuristic scores, and measured
+    outcomes.
+-   Resume statistics and README claims must be backed by evidence.
+
+GOLDEN RULE: If a metric has not been measured and verified, it must not
+be claimed.
+
+==================================================== 9. SECURITY AND
+PRIVACY BASELINE ====================================================
+
+-   Use least-privilege GitHub permissions.
+-   Prefer read-only access for the MVP.
+-   Never expose tokens in frontend bundles, logs, exceptions, or API
+    responses.
+-   Never commit .env, service-account files, private keys, or tokens.
+-   Validate Firebase ID tokens on protected backend routes.
+-   Enforce per-user data ownership on all user-specific records.
+-   Do not trust client-supplied user IDs for authorization.
+-   Use secure OAuth state/CSRF protections and validate callback flows.
+-   Apply request timeouts and bounded pagination.
+-   Avoid logging repository contents or private data unnecessarily.
+-   Do not add destructive GitHub actions without explicit approval.
+-   Document data retention and deletion behavior before production.
+
+==================================================== 10. CODEX RESPONSE
+FORMAT FOR EVERY LAYER
+====================================================
+
+At the beginning of a layer, report: - Current layer and objective. -
+What is in scope. - What is explicitly out of scope. - Relevant
+dependencies on previous layers. - Acceptance criteria.
+
+Before implementation: - Inspect the relevant files. - Propose a concise
+implementation plan. - Identify risks or missing information.
+
+After implementation: - Summarize changes. - List created/modified
+files. - Show commands actually run. - Show actual test results. - List
+unresolved issues. - Update PROJECT_STATUS.md.
+
+If a manual integration is needed, stop and use the MANUAL SETUP
+REQUIRED procedure.
+
+Never output a huge implementation for future layers. Never start a
+future layer as an extra task. Never say “everything is complete” when
+only the current layer has been implemented.
+
+==================================================== 11. FIRST ACTION —
+START ONLY LAYER 0 ====================================================
+
+When this document is provided to Codex:
+
+1.  Inspect the current workspace. The intended root is E:.
+2.  If the directory does not exist, ask/guide the user to create it; do
+    not silently work in another project.
+3.  Confirm the workspace is GitNexus and not Orbit or AI Codebase
+    Onboarder.
+4.  Start ONLY LAYER 0.
+5.  Create/review architecture, AGENTS.md, README.md, PROJECT_STATUS.md,
+    .gitignore, and configuration conventions.
+6.  Do not install unnecessary dependencies yet.
+7.  Do not request GitHub, Firebase, OAuth, Groq, or any other
+    credentials in Layer 0.
+8.  Present the proposed structure and wait for user approval.
+9.  Do not begin Layer 1 until the user explicitly approves Layer 0.
+
+FINAL RULE: One layer at a time. Verify it. Record it. Get user
+approval. Then connect the next layer to the previous verified layer.

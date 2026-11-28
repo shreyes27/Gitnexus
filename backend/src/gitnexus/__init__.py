@@ -1,0 +1,2 @@
+"""GitNexus shared backend package."""
+
