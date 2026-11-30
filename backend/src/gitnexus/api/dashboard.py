@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import fields
 from datetime import datetime
-from typing import Any, Callable
+from typing import Any, AsyncIterator, Callable
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, StrictStr
@@ -27,16 +27,34 @@ from gitnexus.integrations.firebase.errors import FirebaseIntegrationError
 from gitnexus.integrations.firebase.firestore_repository import FirestoreRepository
 from gitnexus.integrations.firebase.identity import VerifiedFirebaseIdentity
 from gitnexus.integrations.github.ci_failure_source import GitHubCIFailureSource
-from gitnexus.integrations.github.client import GitHubClient, GitHubClientError
+from gitnexus.integrations.github.client import GitHubClient, GitHubClientError, GitHubRateLimitError
 from gitnexus.integrations.github.commit_impact_source import GitHubCommitImpactSource
 from gitnexus.integrations.github.contribution_source import GitHubContributionSource
 from gitnexus.integrations.github.dashboard_source import GitHubDashboardSource
 from gitnexus.integrations.github.duplicate_issue_source import GitHubDuplicateIssueSource
 from gitnexus.integrations.github.pr_review_source import GitHubPRReviewSource
 from gitnexus.integrations.github.repository_health_source import GitHubRepositoryHealthSource
+from gitnexus.integrations.redis_rate_limiter import (
+    ConcurrencyPolicy,
+    RateLimitPolicy,
+    RateLimiterUnavailable,
+)
+from gitnexus.api.rate_limit import (
+    acquire_concurrency_slot,
+    enforce_rate_limit,
+    maintain_concurrency_lease,
+)
 
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
+
+_SESSION_LIMIT = RateLimitPolicy("session", 60, 60)
+_GITHUB_OPERATION_LIMIT = RateLimitPolicy("github", 10, 60)
+_READ_LIMIT = RateLimitPolicy("report-read", 60, 60)
+_WRITE_LIMIT = RateLimitPolicy("report-write", 10, 60)
+_ANALYSIS_MINUTE_LIMIT = RateLimitPolicy("analysis-minute", 5, 60)
+_ANALYSIS_HOUR_LIMIT = RateLimitPolicy("analysis-hour", 30, 3_600)
+_ANALYSIS_CONCURRENCY = ConcurrencyPolicy("analysis", limit=2, lease_seconds=180)
 
 
 class StrictBody(BaseModel):
@@ -86,6 +104,7 @@ def _safe_http_error(category: str) -> HTTPException:
         "permission_denied": 403,
         "not_found": 404,
         "rate_limited": 429,
+        "application_rate_limited": 429,
         "timeout": 504,
         "provider_error": 502,
         "service_unavailable": 503,
@@ -121,6 +140,46 @@ def current_identity(
         raise _safe_http_error(_firebase_category(error)) from None
     except Exception:
         raise _safe_http_error("auth_service_unavailable") from None
+
+
+def _identity_with_limit(policy: RateLimitPolicy):
+    async def dependency(
+        request: Request,
+        identity: VerifiedFirebaseIdentity = Depends(current_identity),
+    ) -> VerifiedFirebaseIdentity:
+        await enforce_rate_limit(
+            getattr(request.app.state, "rate_limiter", None),
+            scope="user",
+            subject=identity.uid,
+            policy=policy,
+        )
+        return identity
+
+    return dependency
+
+
+async def _analysis_identity(
+    request: Request,
+    identity: VerifiedFirebaseIdentity = Depends(current_identity),
+) -> AsyncIterator[VerifiedFirebaseIdentity]:
+    limiter = getattr(request.app.state, "rate_limiter", None)
+    await enforce_rate_limit(limiter, scope="user", subject=identity.uid, policy=_ANALYSIS_MINUTE_LIMIT)
+    await enforce_rate_limit(limiter, scope="user", subject=identity.uid, policy=_ANALYSIS_HOUR_LIMIT)
+    lease = await acquire_concurrency_slot(
+        limiter,
+        scope="user",
+        subject=identity.uid,
+        policy=_ANALYSIS_CONCURRENCY,
+    )
+    try:
+        async with maintain_concurrency_lease(limiter, lease):
+            yield identity
+    finally:
+        try:
+            await limiter.release_concurrency(lease)
+        except RateLimiterUnavailable:
+            # The lease expires automatically if Redis is temporarily unavailable.
+            pass
 
 
 def _firestore(request: Request) -> FirestoreRepository:
@@ -174,6 +233,16 @@ def _github_client(
 
 
 def _github_error(error: Exception) -> HTTPException:
+    if isinstance(error, GitHubRateLimitError):
+        retry_after = error.retry_after_seconds
+        headers = {}
+        if isinstance(retry_after, int) and not isinstance(retry_after, bool):
+            headers["Retry-After"] = str(min(86_400, max(0, retry_after)))
+        return HTTPException(
+            status_code=429,
+            detail={"category": "rate_limited"},
+            headers=headers,
+        )
     if isinstance(error, GitHubClientError):
         name = type(error).__name__
         return _safe_http_error({
@@ -237,7 +306,7 @@ def _remove_exact_secret(value: Any, secret: str) -> Any:
 
 
 @router.get("/session")
-def session(identity: VerifiedFirebaseIdentity = Depends(current_identity)) -> dict[str, str]:
+def session(identity: VerifiedFirebaseIdentity = Depends(_identity_with_limit(_SESSION_LIMIT))) -> dict[str, str]:
     # Ownership stays server-side; the dashboard needs only the auth status.
     return {"authenticated": "true"}
 
@@ -246,7 +315,7 @@ def session(identity: VerifiedFirebaseIdentity = Depends(current_identity)) -> d
 def github_account(
     body: GitHubBody,
     request: Request,
-    identity: VerifiedFirebaseIdentity = Depends(current_identity),
+    identity: VerifiedFirebaseIdentity = Depends(_identity_with_limit(_GITHUB_OPERATION_LIMIT)),
 ) -> dict[str, str | None]:
     client, account = _github_client(request, body.github_access_token, identity)
     try:
@@ -270,7 +339,7 @@ def github_account(
 def list_accessible_repositories(
     body: GitHubBody,
     request: Request,
-    identity: VerifiedFirebaseIdentity = Depends(current_identity),
+    identity: VerifiedFirebaseIdentity = Depends(_identity_with_limit(_GITHUB_OPERATION_LIMIT)),
 ) -> dict[str, Any]:
     client, account = _github_client(request, body.github_access_token, identity)
     try:
@@ -290,7 +359,7 @@ def list_accessible_repositories(
 def save_repository(
     body: SaveRepositoryBody,
     request: Request,
-    identity: VerifiedFirebaseIdentity = Depends(current_identity),
+    identity: VerifiedFirebaseIdentity = Depends(_identity_with_limit(_GITHUB_OPERATION_LIMIT)),
 ) -> dict[str, str]:
     try:
         # Reuse the repository identity contract before it becomes a path
@@ -316,7 +385,7 @@ def save_repository(
 @router.get("/repositories/saved")
 def saved_repositories(
     request: Request,
-    identity: VerifiedFirebaseIdentity = Depends(current_identity),
+    identity: VerifiedFirebaseIdentity = Depends(_identity_with_limit(_READ_LIMIT)),
 ) -> dict[str, Any]:
     try:
         values = _firestore(request).list_repositories(identity, limit=100)
@@ -330,7 +399,7 @@ def analyze(
     tool: str,
     body: AnalyzeBody,
     request: Request,
-    _identity: VerifiedFirebaseIdentity = Depends(current_identity),
+    _identity: VerifiedFirebaseIdentity = Depends(_analysis_identity),
 ) -> dict[str, Any]:
     definition = _ANALYZERS.get(tool)
     if definition is None:
@@ -369,7 +438,7 @@ def analyze(
 def reports(
     request: Request,
     limit: int = Query(default=50, ge=1, le=100),
-    identity: VerifiedFirebaseIdentity = Depends(current_identity),
+    identity: VerifiedFirebaseIdentity = Depends(_identity_with_limit(_READ_LIMIT)),
 ) -> dict[str, Any]:
     try:
         values = _firestore(request).list_reports(identity, limit=limit)
@@ -391,7 +460,7 @@ def reports(
 def report(
     report_id: str,
     request: Request,
-    identity: VerifiedFirebaseIdentity = Depends(current_identity),
+    identity: VerifiedFirebaseIdentity = Depends(_identity_with_limit(_READ_LIMIT)),
 ) -> dict[str, Any]:
     try:
         value = _firestore(request).get_report(identity, report_id)
@@ -406,7 +475,7 @@ def report(
 def save_report(
     body: SaveReportBody,
     request: Request,
-    identity: VerifiedFirebaseIdentity = Depends(current_identity),
+    identity: VerifiedFirebaseIdentity = Depends(_identity_with_limit(_WRITE_LIMIT)),
 ) -> dict[str, Any]:
     try:
         value = _firestore(request).save_report(identity, body.report)
@@ -419,7 +488,7 @@ def save_report(
 def delete_report(
     report_id: str,
     request: Request,
-    identity: VerifiedFirebaseIdentity = Depends(current_identity),
+    identity: VerifiedFirebaseIdentity = Depends(_identity_with_limit(_WRITE_LIMIT)),
 ) -> dict[str, bool]:
     try:
         deleted = _firestore(request).delete_report(identity, report_id)
