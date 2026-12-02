@@ -59,7 +59,7 @@ The analysis is deterministic and evidence-oriented. Reports disclose sampling, 
 
 ## Product Architecture
 
-'''mermaid
+```mermaid
 flowchart LR
     GH[GitHub REST API]
     Adapter[Read-only GitHub client and adapters]
@@ -86,7 +86,7 @@ flowchart LR
     API --> Redis
     MCP -->|stdio| Client
     MCP --> Adapter
-'''
+```
 
 **Boundary notes:** Analysis rules live in the provider-neutral Python core. FastAPI and FastMCP are adapters that validate inputs and call those existing services. The MCP server uses the GitHub client directly and does not depend on Firebase. Redis is used by the dashboard API for distributed limits; the MCP stdio process does not require Redis.
 
@@ -105,7 +105,7 @@ See each contract and limitation in the [analysis documentation](docs/repo-healt
 
 ## How It Works
 
-~~~mermaid
+```mermaid
 sequenceDiagram
     actor Developer
     participant UI as React dashboard
@@ -127,7 +127,7 @@ sequenceDiagram
         UI->>API: Save report
         API->>DB: Store below verified UID
     end
-~~~
+```
 
 The local MCP route follows the same core-service path, but communicates with the MCP client over stdio and uses a locally configured GitHub token. It does not pass through dashboard authentication or Firestore.
 
